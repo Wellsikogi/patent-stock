@@ -1,0 +1,42 @@
+{
+  "userName": "관통프로젝트",
+  "userEmail": "user@techsignal.io",
+  "interests": ["semiconductor", "ai"],
+  "notifSettings": {
+    "themeAlert": true,
+    "patentAlert": true,
+    "priceAlert": false,
+    "aiReport": true
+  },
+  "fieldOptions": [
+    { "value": "semiconductor", "label": "반도체/HBM", "emoji": "💡" },
+    { "value": "battery", "label": "2차전지", "emoji": "🔋" },
+    { "value": "ai", "label": "AI/로봇", "emoji": "🤖" },
+    { "value": "autonomous", "label": "자율주행", "emoji": "🚗" },
+    { "value": "bio", "label": "바이오/제약", "emoji": "🧬" },
+    { "value": "display", "label": "디스플레이", "emoji": "🖥️" },
+    { "value": "renewable", "label": "신재생에너지", "emoji": "☀️" },
+    { "value": "quantum", "label": "양자컴퓨팅", "emoji": "⚛️" },
+    { "value": "metaverse", "label": "메타버스/VR", "emoji": "🥽" },
+    { "value": "blockchain", "label": "블록체인/암호화폐", "emoji": "🔗" }
+  ],
+  "watchlistStocks": [
+    { "ticker": "NVDA", "name": "NVIDIA", "price": "891,200", "change": "+2.34%", "up": true },
+    { "ticker": "005930", "name": "삼성전자", "price": "76,500", "change": "+0.92%", "up": true },
+    { "ticker": "373220", "name": "LG에너지솔루션", "price": "412,000", "change": "-1.45%", "up": false },
+    { "ticker": "TSLA", "name": "Tesla", "price": "198,400", "change": "+4.12%", "up": true }
+  ],
+  "signupFieldOptions": [
+    { "value": "none", "label": "없음" },
+    { "value": "semiconductor", "label": "반도체/HBM" },
+    { "value": "battery", "label": "2차전지" },
+    { "value": "ai", "label": "AI/로봇" },
+    { "value": "autonomous", "label": "자율주행" },
+    { "value": "bio", "label": "바이오/제약" },
+    { "value": "display", "label": "디스플레이" },
+    { "value": "renewable", "label": "신재생에너지" },
+    { "value": "quantum", "label": "양자컴퓨팅" },
+    { "value": "metaverse", "label": "메타버스/VR" },
+    { "value": "blockchain", "label": "블록체인/암호화폐" }
+  ]
+}

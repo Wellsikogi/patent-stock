@@ -1,0 +1,191 @@
+services:
+  zookeeper:
+    container_name: zookeeper
+    image: confluentinc/cp-zookeeper:7.5.0
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - de_net
+
+  kafka:
+    container_name: kafka
+    image: confluentinc/cp-kafka:7.5.0
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    depends_on:
+      - zookeeper
+    networks:
+      - de_net
+
+  postgres:
+    container_name: postgres
+    image: pgvector/pgvector:pg16
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: stock
+      POSTGRES_USER: ssafyuser
+      POSTGRES_PASSWORD: ssafy
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - de_net
+
+  # Flink JobManager: 마스터 노드 역할
+  flink-jobmanager:
+    container_name: flink-jobmanager
+    build:
+      context: .
+      dockerfile: Dockerfile.flink
+    ports:
+      - "8081:8081" # Flink Web UI 접속용
+    command: jobmanager
+    volumes:
+      - ./flink:/opt/flink/usrlib
+    environment:
+      - |
+        FLINK_PROPERTIES=
+        jobmanager.rpc.address: flink-jobmanager
+    networks:
+      - de_net
+
+  # Flink TaskManager: 실제 연산을 수행하는 워커 노드
+  flink-taskmanager:
+    container_name: flink-taskmanager
+    build:
+      context: .
+      dockerfile: Dockerfile.flink
+    depends_on:
+      - flink-jobmanager
+    command: taskmanager
+    volumes:
+      - ./flink:/opt/flink/usrlib
+    environment:
+      - |
+        FLINK_PROPERTIES=
+        jobmanager.rpc.address: flink-jobmanager
+        taskmanager.numberOfTaskSlots: 2 
+    # 필요에 따라 슬롯 수 조정
+    networks:
+      - de_net
+
+  namenode:
+    container_name: namenode
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    ports:
+      - "9870:9870" # HDFS Web UI
+      - "9000:9000" # HDFS RPC
+    environment:
+      - CLUSTER_NAME=de_pjt
+    env_file:
+      - ./hadoop.env
+    volumes:
+      - namenode_data:/hadoop/dfs/name
+    networks:
+      - de_net
+
+  datanode:
+    container_name: datanode
+    hostname: datanode
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    depends_on:
+      - namenode
+    ports:
+      - "9864:9864" # DataNode Web UI
+    environment:
+      - SERVICE_PRECONDITION=namenode:9870
+    env_file:
+      - ./hadoop.env
+    volumes:
+      - datanode_data:/hadoop/dfs/data
+    networks:
+      - de_net
+
+
+  elasticsearch:
+    container_name: elasticsearch
+    build:
+      context: .
+      dockerfile: Dockerfile.elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+
+  # 실시간 틱(Kafka test-topic) -> 1분봉 집계 -> stock_ohlcv_1min 저장.
+  # flink run -py는 PyFlink 1.20.0 CLI 자체 버그(pipeline.jars 설정이 깨진 문자열로 들어감)로
+  # 실패하므로, python3로 직접 실행한다(flink-jobmanager/taskmanager와 같은 이미지 재사용).
+  stock-consumer:
+    container_name: stock-consumer
+    build:
+      context: .
+      dockerfile: Dockerfile.flink
+    depends_on:
+      - kafka
+      - postgres
+      - flink-jobmanager
+    command: python3 /opt/flink/usrlib/job_stock_consumer.py
+    volumes:
+      - ./flink:/opt/flink/usrlib
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPICS: test-topic
+      PG_HOST: postgres
+      PG_PORT: "5432"
+      PG_DB: stock
+      PG_USER: ssafyuser
+      PG_PASSWORD: ssafy
+    restart: unless-stopped
+    networks:
+      - de_net
+
+  # KIS 웹소켓 실시간 체결가 수집 -> Kafka(test-topic) 전송.
+  # 장중(평일 09:00~15:30)에만 실제 체결 데이터가 들어온다. KIS_APP_KEY/SECRET은 .env에서.
+  stock-collector:
+    container_name: stock-collector
+    build:
+      context: .
+      dockerfile: Dockerfile.collector
+    depends_on:
+      - kafka
+      - postgres
+    command: python test_websocket.py
+    env_file:
+      - .env
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      STOCK_DB_HOST: postgres
+      STOCK_DB_PORT: "5432"
+      STOCK_DB_NAME: stock
+      STOCK_DB_USER: ssafyuser
+      STOCK_DB_PASSWORD: ssafy
+    restart: unless-stopped
+    networks:
+      - de_net
+
+volumes:
+  postgres_data:
+  namenode_data:
+  datanode_data:
+  elasticsearch_data:
+
+networks:
+  de_net:
+    external: true

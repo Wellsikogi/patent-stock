@@ -1,0 +1,8 @@
+airflow/logs/*
+!airflow/logs/.gitkeep
+
+venv/
+__pycache__/
+*.pyc
+.env
+.kis_token_cache.json

@@ -1,0 +1,4 @@
+python-dotenv==1.0.1
+requests==2.34.2
+xmltodict==1.0.4
+elasticsearch>=8.0.0,<9.0.0
